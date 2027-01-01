@@ -5,7 +5,9 @@
   "compatibility_date": "2026-12-19",
   "workers_dev": true,
   "vars": {
-    "B2_BUCKET": "simplytv-media"
+    "B2_BUCKET": "simplytv-media",
+    "B2_ENDPOINT": "s3.us-east-005.backblazeb2.com",
+    "B2_REGION": "us-east-005"
   },
   "durable_objects": {
     "bindings": [
