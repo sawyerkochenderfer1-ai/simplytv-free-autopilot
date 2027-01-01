@@ -1,0 +1,29 @@
+[build]
+  publish = "public"
+
+[build.environment]
+  NODE_VERSION = "22.19.0"
+
+[functions]
+  directory = "netlify/functions"
+  node_bundler = "esbuild"
+
+[[redirects]]
+  from = "/api/requests"
+  to = "/.netlify/functions/requests"
+  status = 200
+
+[[redirects]]
+  from = "/api/episodes"
+  to = "/.netlify/functions/episodes"
+  status = 200
+
+[[redirects]]
+  from = "/api/viewers"
+  to = "/.netlify/functions/viewers"
+  status = 200
+
+[[redirects]]
+  from = "/api/publish"
+  to = "/.netlify/functions/publish"
+  status = 200

@@ -1,0 +1,264 @@
+<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN">
+<html lang="en">
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="X-UA-Compatible" content="IE=edge">
+<meta name="description" content="SimplyTV — a little room for a lot of stories. Watch captioned Human-model shorts and share an idea.">
+<title>SimplyTV — Basic view</title>
+<style type="text/css">
+body { margin:0; padding:0; background:#f2efe5; color:#15211d; font-family:Arial,Helvetica,sans-serif; font-size:16px; line-height:1.5; }
+a { color:#315b42; }
+table { border-collapse:collapse; }
+img { border:0; }
+.shell { width:100%; }
+.inner { width:96%; margin-left:auto; margin-right:auto; }
+.brand { color:#f5f2e9; font-size:27px; font-weight:bold; letter-spacing:1px; }
+.tagline { color:#d1ef91; font-size:14px; }
+.nav a { color:#fffdf7; padding:4px 9px; display:inline-block; }
+.panel { background:#fffdf7; border:1px solid #ccd2c5; padding:14px; }
+.section-title { color:#315b42; font-size:23px; margin:0 0 7px 0; }
+.small { font-size:13px; color:#5f6a61; }
+.pill { display:inline-block; padding:2px 8px; background:#e5eee1; color:#315b42; border:1px solid #ccd7ca; font-size:12px; }
+.field { margin:10px 0; }
+.field label { display:block; font-weight:bold; margin-bottom:3px; }
+.field input, .field textarea, .field select { font-family:Arial,Helvetica,sans-serif; font-size:16px; padding:7px; border:1px solid #8d998e; width:96%; background:#fff; color:#15211d; }
+.field textarea { height:90px; }
+.button { display:inline-block; padding:9px 14px; border:1px solid #15211d; background:#15211d; color:#fffdf7; font-size:15px; font-weight:bold; cursor:pointer; }
+.list-item { border-top:1px solid #d8ddd3; padding:10px 0; }
+.episode { border:1px solid #ccd2c5; background:#fffdf7; padding:10px; margin:12px 0; }
+video { display:block; width:100%; max-width:640px; height:auto; background:#202a25; }
+pre { white-space:pre-wrap; font-family:Courier New,monospace; font-size:13px; background:#f2efe5; padding:9px; overflow:auto; }
+.status { color:#315b42; font-weight:bold; }
+.footer { background:#101a17; color:#d8ded4; font-size:13px; padding:14px; }
+@media screen and (max-width:480px) { body { font-size:15px; } .brand { font-size:23px; } .section-title { font-size:21px; } .field input,.field textarea,.field select { width:92%; } }
+</style>
+<script type="text/javascript">
+(function () {
+  var query = String(window.location.search || "");
+  if (query.indexOf("legacy=1") >= 0) { return; }
+  var modern = false;
+  try {
+    var syntaxCheck = new Function("return async () => { let value = null; return value?.test ?? `modern`; };");
+    modern = !!(window.fetch && window.Promise && document.querySelector && document.addEventListener
+      && window.CSS && window.CSS.supports && window.CSS.supports("display", "grid"));
+    if (!syntaxCheck) { modern = false; }
+  } catch (error) { modern = false; }
+  if (modern) { window.location.replace("modern.html"); }
+}());
+</script>
+</head>
+<body bgcolor="#f2efe5">
+<table class="shell" width="100%" border="0" cellpadding="0" cellspacing="0">
+<tr><td bgcolor="#101a17" style="padding:14px 2%;">
+  <div class="brand">simplyTV</div>
+  <div class="tagline">A little room for a lot of stories.</div>
+  <div class="nav"><a href="#watch">Watch</a> <a href="#daily">Daily shorts</a> <a href="#requests">Request a program</a> <a href="modern.html">Modern view</a></div>
+</td></tr>
+<tr><td>
+<table class="inner" width="96%" border="0" align="center" cellpadding="0" cellspacing="0">
+<tr><td height="16"></td></tr>
+<tr><td class="panel" bgcolor="#fffdf7">
+  <span class="pill">Basic view · built for older browsers</span>
+  <h1 style="font-size:32px;line-height:1.12;margin:10px 0;">A little room for a lot of stories.</h1>
+  <p>SimplyTV is a tiny internet TV station for human stories, shared ideas, and a new silent, captioned short each day.</p>
+  <p><b>Old-device mode:</b> simple tables and colors, no web fonts or JavaScript framework. The station works best on iOS 6-era Safari and other ES5 browsers; this page uses XMLHttpRequest rather than fetch.</p>
+  <p><b>Live audience:</b> <span id="liveCount">Connecting to the anonymous counter…</span></p>
+  <p class="small">Approximate browser sessions active in the last 2.5 minutes; refreshed about once a minute. A one-day random HttpOnly cookie prevents repeated heartbeats from counting the same browser twice. The counter stores a hash and last-seen time, not names or visitor IP addresses; hosting providers may still process ordinary connection data.</p>
+  <p><a href="modern.html">Open the full modern site</a></p>
+</td></tr>
+<tr><td height="14"></td></tr>
+<tr><td class="panel" id="watch" bgcolor="#fffdf7">
+  <h2 class="section-title">The Meeting Place · Pilot</h2>
+  <p class="small">Mara and Eli find that a red ball keeps rolling back between them. 40 seconds · silent, captioned.</p>
+  <video controls preload="metadata" poster="assets/meeting-place-poster.jpg" width="640" height="360">
+    <source src="assets/meeting-place-legacy.mp4" type="video/mp4">
+    <source src="assets/meeting-place.webm" type="video/webm">
+    This browser cannot play the video inline. <a href="assets/meeting-place-legacy.mp4">Download or open the MP4 pilot.</a>
+  </video>
+  <p class="small"><a href="assets/meeting-place-legacy.mp4">Open the small-device MP4 version</a> · <a href="assets/meeting-place.webm">Open the WebM version</a></p>
+</td></tr>
+<tr><td height="14"></td></tr>
+<tr><td class="panel" id="daily" bgcolor="#fffdf7">
+  <h2 class="section-title">Daily originals</h2>
+  <p class="small">New silent, captioned stories are added when the daily producer finishes rendering. Fridays draw from the shared request board; on quiet days, the AI invents a story.</p>
+  <div id="episodeStatus" class="status">Connecting to the shared station…</div>
+  <div id="episodeFeed"><p class="small">The newest finished episodes will appear here.</p></div>
+</td></tr>
+<tr><td height="14"></td></tr>
+<tr><td class="panel" id="requests" bgcolor="#fffdf7">
+  <h2 class="section-title">Request a program</h2>
+  <p>Submissions are public immediately. On Fridays, titles and ideas (not names) are sent to the third-party AI writer. Do not include private information.</p>
+  <form id="requestForm" action="/api/requests" method="post" onsubmit="return sendRequest(this);">
+    <div style="position:absolute;left:-10000px;top:-10000px;" aria-hidden="true"><label for="website">Leave blank</label><input id="website" name="website" type="text" value=""></div>
+    <div class="field"><label for="reqTitle">Program title or working title</label><input id="reqTitle" name="title" type="text" maxlength="70" required></div>
+    <div class="field"><label for="reqType">Type</label><select id="reqType" name="type"><option>Short story</option><option>Comedy</option><option>Documentary</option><option>Kids & family</option><option>Game / challenge</option><option>Animation</option><option>Other</option></select></div>
+    <div class="field"><label for="reqIdea">Tell us the idea (12–800 characters)</label><textarea id="reqIdea" name="idea" maxlength="800" required></textarea></div>
+    <div class="field"><label for="reqLength">Ideal length</label><select id="reqLength" name="length"><option>Under 3 minutes</option><option>3–8 minutes</option><option>8–15 minutes</option><option>Series / multiple episodes</option></select></div>
+    <div class="field"><label for="reqName">Name or nickname (optional)</label><input id="reqName" name="name" type="text" maxlength="36"></div>
+    <p><input class="button" type="submit" value="Post idea publicly"></p>
+    <div id="formStatus" class="status" aria-live="polite"></div>
+  </form>
+  <h3>Shared public request board <span id="requestCount" class="pill">Loading…</span></h3>
+  <div id="requestList"><p class="small">The latest public ideas will appear here.</p></div>
+</td></tr>
+<tr><td height="14"></td></tr>
+<tr><td class="footer" bgcolor="#101a17">
+  SimplyTV · Launch target January 1, 2027 · Requests are public · <a style="color:#d1ef91" href="modern.html">Modern view</a>
+</td></tr>
+<tr><td height="24"></td></tr>
+</table>
+</td></tr>
+</table>
+<script type="text/javascript">
+(function () {
+  function byId(id) { return document.getElementById(id); }
+  function setText(node, text) {
+    if (!node) { return; }
+    text = String(text === null || typeof text === "undefined" ? "" : text);
+    if (typeof node.textContent !== "undefined") { node.textContent = text; }
+    else { node.innerText = text; }
+  }
+  function trim(value) { return String(value || "").replace(/^\s+|\s+$/g, ""); }
+  function makeXHR() {
+    if (window.XMLHttpRequest) { return new XMLHttpRequest(); }
+    if (window.ActiveXObject) {
+      try { return new ActiveXObject("Msxml2.XMLHTTP"); }
+      catch (error) { try { return new ActiveXObject("Microsoft.XMLHTTP"); } catch (ignore) {} }
+    }
+    return null;
+  }
+  function request(method, url, body, callback) {
+    var xhr = makeXHR();
+    if (!xhr) { callback(0, ""); return; }
+    try {
+      xhr.onreadystatechange = function () {
+        if (xhr.readyState === 4) { callback(xhr.status, xhr.responseText || ""); }
+      };
+      xhr.open(method, url, true);
+      if (method === "POST") { xhr.setRequestHeader("Content-Type", "application/json"); }
+      xhr.send(body || null);
+    } catch (error) { callback(0, ""); }
+  }
+  function parseJSON(text) {
+    if (window.JSON && typeof window.JSON.parse === "function") { return window.JSON.parse(text); }
+    throw new Error("This browser does not have a safe JSON parser. The pilot video still works.");
+  }
+  function addText(parent, tag, value, className) {
+    var element = document.createElement(tag);
+    if (className) { element.className = className; }
+    setText(element, value);
+    parent.appendChild(element);
+    return element;
+  }
+  function renderRequests(rows) {
+    var list = byId("requestList");
+    var count = byId("requestCount");
+    while (list.firstChild) { list.removeChild(list.firstChild); }
+    if (!rows || !rows.length) {
+      setText(count, "0 ideas");
+      addText(list, "p", "No public ideas yet. Your idea can be the first one.", "small");
+      return;
+    }
+    setText(count, rows.length + (rows.length === 1 ? " idea" : " ideas"));
+    var limit = Math.min(rows.length, 80);
+    for (var i = 0; i < limit; i++) {
+      var item = rows[i];
+      var box = document.createElement("div"); box.className = "list-item";
+      addText(box, "strong", item.title || "Untitled idea");
+      addText(box, "div", (item.type || "Other") + " · " + (item.length || "Any length") + " · " + (item.name || "Anonymous"), "small");
+      addText(box, "p", item.idea || "", "");
+      if (item.usedByEpisode) { addText(box, "div", "Considered for a Friday AI program", "small"); }
+      list.appendChild(box);
+    }
+  }
+  function loadRequests() {
+    request("GET", "/api/requests", null, function (status, body) {
+      if (status < 200 || status >= 300) { setText(byId("requestCount"), "Offline"); setText(byId("requestList"), "Shared board is temporarily unavailable."); return; }
+      try { var data = parseJSON(body); renderRequests(data.requests || []); }
+      catch (error) { setText(byId("requestCount"), "Offline"); setText(byId("requestList"), "Could not read the shared board."); }
+    });
+  }
+  function renderEpisodes(rows) {
+    var feed = byId("episodeFeed");
+    while (feed.firstChild) { feed.removeChild(feed.firstChild); }
+    if (!rows || !rows.length) { setText(byId("episodeStatus"), "The first daily rendered episode will appear here when it is published."); return; }
+    setText(byId("episodeStatus"), rows.length + " recent shared episode" + (rows.length === 1 ? "" : "s") + " · newest first");
+    var limit = Math.min(rows.length, 6);
+    for (var i = 0; i < limit; i++) {
+      var episode = rows[i];
+      var card = document.createElement("div"); card.className = "episode";
+      addText(card, "div", episode.requestEdition ? "FRIDAY REQUEST EDITION" : "DAILY ORIGINAL", "small");
+      addText(card, "h3", episode.title || "SimplyTV original", "section-title");
+      addText(card, "p", episode.logline || "A new story in the Gray-walled Room.", "small");
+      var video = document.createElement("video");
+      video.setAttribute("controls", "controls"); video.setAttribute("preload", "metadata");
+      video.setAttribute("poster", "assets/meeting-place-poster.jpg"); video.setAttribute("width", "640"); video.setAttribute("height", "360");
+      video.style.width = "100%"; video.style.maxWidth = "640px";
+      var mp4 = document.createElement("source"); mp4.setAttribute("src", episode.legacyVideoUrl || episode.videoUrl || ""); mp4.setAttribute("type", "video/mp4"); video.appendChild(mp4);
+      if (episode.videoUrl) { var webm = document.createElement("source"); webm.setAttribute("src", episode.videoUrl); webm.setAttribute("type", "video/webm"); video.appendChild(webm); }
+      card.appendChild(video);
+      if (episode.script) { addText(card, "pre", episode.script, ""); }
+      feed.appendChild(card);
+    }
+  }
+  function loadEpisodes() {
+    request("GET", "/api/episodes", null, function (status, body) {
+      if (status < 200 || status >= 300) { setText(byId("episodeStatus"), "Shared episode feed is temporarily unavailable."); return; }
+      try { var data = parseJSON(body); renderEpisodes(data.episodes || []); }
+      catch (error) { setText(byId("episodeStatus"), "Could not read the shared episode feed."); }
+    });
+  }
+  function loadLiveCount() {
+    request("POST", "/api/viewers", "{}", function (status, body) {
+      if (status < 200 || status >= 300) { setText(byId("liveCount"), "Live count temporarily unavailable."); return; }
+      try {
+        var data = parseJSON(body);
+        var count = Math.max(0, parseInt(data.activeViewers, 10) || 0);
+        setText(byId("liveCount"), count + (count === 1 ? " live visitor" : " live visitors") + " · active in the last 2.5 minutes");
+      } catch (error) { setText(byId("liveCount"), "Live count temporarily unavailable."); }
+    });
+  }
+  window.sendRequest = function (form) {
+    var title = trim(form.elements["title"].value);
+    var idea = trim(form.elements["idea"].value);
+    if (!title || idea.length < 12) { setText(byId("formStatus"), "Add a title and at least 12 characters for the idea."); return false; }
+    var data = {
+      title: title,
+      type: trim(form.elements["type"].value) || "Other",
+      idea: idea,
+      length: trim(form.elements["length"].value) || "Any length",
+      name: trim(form.elements["name"].value),
+      website: trim(form.elements["website"].value)
+    };
+    var body;
+    try { body = window.JSON.stringify(data); }
+    catch (error) { setText(byId("formStatus"), "This browser cannot safely send the form. Please try a newer browser."); return false; }
+    setText(byId("formStatus"), "Posting to the public station…");
+    request("POST", "/api/requests", body, function (status, responseBody) {
+      if (status < 200 || status >= 300) {
+        var message = "Could not post the idea. Please try again.";
+        try { var problem = parseJSON(responseBody); if (problem.error) { message = problem.error; } } catch (ignore) {}
+        setText(byId("formStatus"), message); return;
+      }
+      setText(byId("formStatus"), "Your idea is on the shared public board.");
+      form.reset(); loadRequests();
+    });
+    return false;
+  };
+  var query = String(window.location.search || "");
+  if (query.indexOf("submitted=1") >= 0) { setText(byId("formStatus"), "Your idea was posted to the shared public board."); }
+  if (query.indexOf("error=") >= 0) { setText(byId("formStatus"), "The idea could not be posted. Please check the form and try again."); }
+  loadRequests(); loadEpisodes(); loadLiveCount();
+  window.setInterval(function () {
+    if (!document.hidden) { loadRequests(); loadEpisodes(); loadLiveCount(); }
+  }, 60000);
+  if (document.addEventListener) {
+    document.addEventListener("visibilitychange", function () {
+      if (!document.hidden) { loadRequests(); loadEpisodes(); loadLiveCount(); }
+    });
+  }
+}());
+</script>
+</body>
+</html>

@@ -1,0 +1,93 @@
+name: Daily SimplyTV original
+
+on:
+  schedule:
+    # 15:10 UTC is 9:10 AM Central Standard Time / 10:10 AM Central Daylight Time.
+    # GitHub's scheduled workflows are approximate and may be delayed.
+    - cron: "10 15 * * *"
+  workflow_dispatch:
+    inputs:
+      run_before_launch:
+        description: "Allow a prelaunch dry-run (production otherwise starts Jan 1, 2027 Central time)"
+        required: false
+        default: false
+        type: boolean
+      force_friday_requests:
+        description: "Use pending shared requests for this manual test run"
+        required: false
+        default: false
+        type: boolean
+      publish_episode:
+        description: "Upload and publish this manual run publicly (leave off for a safe dry run)"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: simplytv-daily-episode
+  cancel-in-progress: false
+
+jobs:
+  produce:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      NETLIFY_SITE_URL: ${{ secrets.NETLIFY_SITE_URL }}
+      AUTOMATION_TOKEN: ${{ secrets.AUTOMATION_TOKEN }}
+      R2_ENDPOINT_URL: ${{ secrets.R2_ENDPOINT_URL }}
+      R2_REGION: ${{ secrets.R2_REGION }}
+      R2_BUCKET: ${{ secrets.R2_BUCKET }}
+      R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      R2_MEDIA_BASE_URL: ${{ secrets.R2_MEDIA_BASE_URL }}
+      FRIDAY_FORCE_REQUESTS: ${{ inputs.force_friday_requests || 'false' }}
+      SIMPLYTV_PUBLISH: ${{ github.event_name == 'schedule' || inputs.publish_episode }}
+      SIMPLYTV_ALLOW_PRELAUNCH: ${{ inputs.run_before_launch || 'false' }}
+      SIMPLYTV_LAUNCH_DATE: "2027-01-01"
+      SIMPLY_SANDBOX_ROOT: ${{ github.workspace }}/simply_sandbox
+      FREEAI_BASE_URL: https://api.freeaikeyapi.com/v1
+      LIBGL_ALWAYS_SOFTWARE: "1"
+    steps:
+      - name: Check the launch window
+        id: launch-gate
+        run: |
+          local_date="$(TZ=America/Chicago date +%F)"
+          if [[ "$local_date" < "$SIMPLYTV_LAUNCH_DATE" && "$SIMPLYTV_ALLOW_PRELAUNCH" != "true" ]]; then
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            echo "Prelaunch hold through $SIMPLYTV_LAUNCH_DATE Central time; skipping environment setup."
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Check out station source
+        if: steps.launch-gate.outputs.run == 'true'
+        uses: actions/checkout@v4
+      - name: Install renderer system libraries
+        if: steps.launch-gate.outputs.run == 'true'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgl1-mesa-dev libglu1-mesa-dev libegl1-mesa-dev libgles2-mesa-dev libsdl2-dev xvfb xauth
+      - name: Set up Python
+        if: steps.launch-gate.outputs.run == 'true'
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+      - name: Install Python dependencies
+        if: steps.launch-gate.outputs.run == 'true'
+        run: python -m pip install -r requirements.txt
+      - name: Verify the checked-out renderer assets
+        if: steps.launch-gate.outputs.run == 'true'
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import os
+          root=Path(os.environ['SIMPLY_SANDBOX_ROOT'])
+          for path in (root/'assets/fonts/Poppins-Regular.ttf', root/'assets/fonts/Poppins-SemiBold.ttf', root/'game/app.py'):
+              if not path.is_file(): raise SystemExit(f'Missing renderer dependency: {path}')
+          PY
+      - name: Generate, render, and publish today's short
+        if: steps.launch-gate.outputs.run == 'true'
+        run: xvfb-run -a python scripts/daily_pipeline.py

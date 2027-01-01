@@ -1,0 +1,9 @@
+node_modules/
+.netlify/
+.wrangler/
+.venv/
+__pycache__/
+*.py[cod]
+.env
+.env.*
+!.env.example
