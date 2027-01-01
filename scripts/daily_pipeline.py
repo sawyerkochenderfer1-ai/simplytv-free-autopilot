@@ -253,7 +253,7 @@ def render_video(episode: dict, local_date: str, episode_id: str) -> Path:
     height = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
     ok, _frame = cap.read()
     cap.release()
-    if not ok or frames < 6 * 24 or width != 960 or height != 540 or abs(fps - 24) > 0.1:
+    if not ok or frames < 6 * 24 or width != 854 or height != 480 or abs(fps - 24) > 0.1:
         raise RuntimeError(f"Rendered file failed verification: {frames} frames, {fps} fps, {width}x{height}.")
     return output_path
 

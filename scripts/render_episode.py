@@ -26,7 +26,8 @@ ROOT = Path(os.environ.get("SIMPLY_SANDBOX_ROOT", HERE.parent / "simply_sandbox"
 sys.path.insert(0, str(ROOT))
 OUT = Path(os.environ.get("SIMPLYTV_OUTPUT", "/tmp/simplytv_episode.webm"))
 MANIFEST_PATH = Path(os.environ.get("SIMPLYTV_MANIFEST", "/tmp/simplytv_manifest.json"))
-WIDTH, HEIGHT, FPS = 960, 540, 24
+WIDTH, HEIGHT, FPS = 854, 480, 24
+OVERLAY_WIDTH, OVERLAY_HEIGHT = 960, 540
 
 with MANIFEST_PATH.open("r", encoding="utf-8") as f:
     MANIFEST = json.load(f)
@@ -124,13 +125,15 @@ def _centered(draw, xy, text, font, fill):
 
 def _overlay(rgb, t, scene, fonts):
     image = Image.fromarray(rgb, "RGB").resize((WIDTH, HEIGHT), Image.Resampling.LANCZOS)
-    layer = Image.new("RGBA", (WIDTH, HEIGHT), (0, 0, 0, 0))
+    # Draw the caption/UI layout on a 960x540 design canvas, then downscale the
+    # transparent layer to the 480p output so text and boxes keep their layout.
+    layer = Image.new("RGBA", (OVERLAY_WIDTH, OVERLAY_HEIGHT), (0, 0, 0, 0))
     d = ImageDraw.Draw(layer)
-    d.rectangle((0, 0, WIDTH, 44), fill=(12, 18, 22, 175))
+    d.rectangle((0, 0, OVERLAY_WIDTH, 44), fill=(12, 18, 22, 175))
     d.text((26, 10), "SIMPLYTV", font=fonts["brand"], fill=(248, 246, 238, 255))
     d.text((142, 14), "SIMPLYTV ORIGINAL  /  THE GRAY ROOM", font=fonts["micro"], fill=(177, 196, 186, 255))
-    d.rounded_rectangle((WIDTH-153, 10, WIDTH-25, 34), radius=12, fill=(53, 110, 96, 225))
-    _centered(d, (WIDTH-89, 22), "NEW EPISODE", fonts["micro"], (247, 243, 226, 255))
+    d.rounded_rectangle((OVERLAY_WIDTH-153, 10, OVERLAY_WIDTH-25, 34), radius=12, fill=(53, 110, 96, 225))
+    _centered(d, (OVERLAY_WIDTH-89, 22), "NEW EPISODE", fonts["micro"], (247, 243, 226, 255))
 
     if scene == "title":
         d.rounded_rectangle((154, 166, 806, 352), radius=16,
@@ -142,7 +145,7 @@ def _overlay(rgb, t, scene, fonts):
         _centered(d, (480, 267), PROGRAM_TITLE, title_font, (252, 249, 239, 255))
         _centered(d, (480, 318), PROGRAM_LOGLINE[:80], fonts["tag"], (210, 218, 207, 255))
     elif scene == "end":
-        d.rectangle((0, 44, WIDTH, HEIGHT), fill=(10, 16, 19, 185))
+        d.rectangle((0, 44, OVERLAY_WIDTH, OVERLAY_HEIGHT), fill=(10, 16, 19, 185))
         _centered(d, (480, 205), "SIMPLYTV", fonts["title"], (248, 246, 238, 255))
         d.rounded_rectangle((400, 244, 560, 247), radius=2, fill=(116, 187, 151, 255))
         _centered(d, (480, 294), "A NEW STORY, BACK-TO-BACK", fonts["tag"], (178, 214, 187, 255))
@@ -168,13 +171,15 @@ def _overlay(rgb, t, scene, fonts):
 
     if scene != "end":
         label = SCENES[_current_scene][2]
-        d.rounded_rectangle((26, HEIGHT-43, 212, HEIGHT-17), radius=12, fill=(11, 19, 22, 190))
-        d.text((39, HEIGHT-38), "CAM  /  " + label[:20], font=fonts["micro"], fill=(194, 211, 197, 255))
+        d.rounded_rectangle((26, OVERLAY_HEIGHT-43, 212, OVERLAY_HEIGHT-17), radius=12, fill=(11, 19, 22, 190))
+        d.text((39, OVERLAY_HEIGHT-38), "CAM  /  " + label[:20], font=fonts["micro"], fill=(194, 211, 197, 255))
         if scene != "title":
-            d.rounded_rectangle((238, HEIGHT-35, WIDTH-25, HEIGHT-32), radius=2, fill=(245, 241, 226, 52))
+            d.rounded_rectangle((238, OVERLAY_HEIGHT-35, OVERLAY_WIDTH-25, OVERLAY_HEIGHT-32), radius=2, fill=(245, 241, 226, 52))
             elapsed = max(0.0, min(1.0, t / DURATION))
-            d.rounded_rectangle((238, HEIGHT-35, 238 + int((WIDTH-263)*elapsed), HEIGHT-32), radius=2,
+            d.rounded_rectangle((238, OVERLAY_HEIGHT-35, 238 + int((OVERLAY_WIDTH-263)*elapsed), OVERLAY_HEIGHT-32), radius=2,
                                 fill=(132, 204, 161, 230))
+    if layer.size != (WIDTH, HEIGHT):
+        layer = layer.resize((WIDTH, HEIGHT), Image.Resampling.LANCZOS)
     return Image.alpha_composite(image.convert("RGBA"), layer).convert("RGB")
 
 
