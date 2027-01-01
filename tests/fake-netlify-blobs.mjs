@@ -15,5 +15,8 @@ export function getStore(name) {
     async setJSON(key, value) {
       entries.set(key, structuredClone(value));
     },
+    async delete(key) {
+      entries.delete(key);
+    },
   };
 }

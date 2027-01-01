@@ -1,19 +1,21 @@
-name: Daily SimplyTV original
+name: Continuous SimplyTV originals
 
 on:
   schedule:
-    # 15:10 UTC is 9:10 AM Central Standard Time / 10:10 AM Central Daylight Time.
-    # GitHub's scheduled workflows are approximate and may be delayed.
-    - cron: "10 15 * * *"
+    # Wake every five minutes. While a ~5-hour producer shift is running, GitHub
+    # keeps one scheduled run pending in the concurrency group; it starts as soon
+    # as the active shift reaches its runtime budget and exits. GitHub cron events
+    # are approximate and can be delayed under load.
+    - cron: "*/5 * * * *"
   workflow_dispatch:
     inputs:
       run_before_launch:
-        description: "Allow a prelaunch dry-run (production otherwise starts Jan 1, 2027 Central time)"
+        description: "Allow a prelaunch run (production otherwise starts Jan 1, 2027 Central time)"
         required: false
         default: false
         type: boolean
       force_friday_requests:
-        description: "Use pending shared requests for this manual test run"
+        description: "Use pending shared requests for this manual run"
         required: false
         default: false
         type: boolean
@@ -22,18 +24,30 @@ on:
         required: false
         default: false
         type: boolean
+      max_episodes:
+        description: "Episodes to produce this run (0 = keep producing back-to-back until the runtime budget)"
+        required: false
+        default: "1"
+        type: string
+      max_runtime_minutes:
+        description: "Runtime budget when max_episodes is 0 (minutes; capped at 325)"
+        required: false
+        default: "315"
+        type: string
 
 permissions:
   contents: read
 
 concurrency:
-  group: simplytv-daily-episode
+  # Scheduled shifts serialize so only one producer runs at a time. Manual runs
+  # get their own group so a test does not have to wait hours behind a shift.
+  group: simplytv-continuous-${{ github.event_name }}-${{ github.event_name == 'workflow_dispatch' && github.run_id || 'scheduled' }}
   cancel-in-progress: false
 
 jobs:
   produce:
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 350
     env:
       NETLIFY_SITE_URL: ${{ secrets.NETLIFY_SITE_URL }}
       AUTOMATION_TOKEN: ${{ secrets.AUTOMATION_TOKEN }}
@@ -46,6 +60,10 @@ jobs:
       FRIDAY_FORCE_REQUESTS: ${{ inputs.force_friday_requests || 'false' }}
       SIMPLYTV_PUBLISH: ${{ github.event_name == 'schedule' || inputs.publish_episode }}
       SIMPLYTV_ALLOW_PRELAUNCH: ${{ inputs.run_before_launch || 'false' }}
+      SIMPLYTV_SCHEDULED: ${{ github.event_name == 'schedule' }}
+      SIMPLYTV_MAX_EPISODES: ${{ inputs.max_episodes }}
+      SIMPLYTV_MAX_RUNTIME_MINUTES: ${{ inputs.max_runtime_minutes }}
+      SIMPLYTV_RETENTION_EPISODES: "100"
       SIMPLYTV_LAUNCH_DATE: "2027-01-01"
       SIMPLY_SANDBOX_ROOT: ${{ github.workspace }}/simply_sandbox
       FREEAI_BASE_URL: https://api.freeaikeyapi.com/v1
@@ -88,6 +106,6 @@ jobs:
           for path in (root/'assets/fonts/Poppins-Regular.ttf', root/'assets/fonts/Poppins-SemiBold.ttf', root/'game/app.py'):
               if not path.is_file(): raise SystemExit(f'Missing renderer dependency: {path}')
           PY
-      - name: Generate, render, and publish today's short
+      - name: Generate, render, and publish continuous shorts
         if: steps.launch-gate.outputs.run == 'true'
         run: xvfb-run -a python scripts/daily_pipeline.py

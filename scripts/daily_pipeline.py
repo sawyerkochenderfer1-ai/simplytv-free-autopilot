@@ -1,9 +1,12 @@
-"""Daily SimplyTV producer: requests -> FreeAI script -> game render -> S3/B2 -> Netlify.
+"""SimplyTV continuous producer: requests -> FreeAI script -> game render -> S3/B2 -> Netlify.
 
-Runs from GitHub Actions. No visitors need to be online for the daily job to run.
-Required credentials are read only from environment variables / GitHub Secrets.
-R2_* names are kept for compatibility; they point at any S3-compatible store
-(the deployed setup uses a private Backblaze B2 bucket through the Cloudflare Worker).
+Runs from GitHub Actions. Each finished program is published immediately and the
+next one begins right away, continuing until the workflow's runtime budget runs out
+or the configured episode limit is reached. No visitor needs to be online for the
+producer to run. Required credentials are read only from environment variables /
+GitHub Secrets. R2_* names are kept for compatibility; they point at any
+S3-compatible store (the deployed setup uses a private Backblaze B2 bucket through
+the Cloudflare Worker).
 """
 from __future__ import annotations
 
@@ -39,6 +42,25 @@ LINE_RE = re.compile(r"^\((Mara|Eli)\) \[[^\]]+\] \{[A-Z0-9 -]+\} .+$", re.I)
 ALLOWED_PROPS = {"none", "ball", "crate", "barrel", "plank", "cone", "lamp", "bench", "tv"}
 MAX_REQUESTS = int(os.environ.get("FRIDAY_MAX_REQUESTS", "20"))
 MAX_REQUEST_CHARS = int(os.environ.get("FRIDAY_REQUEST_CHARS", "14000"))
+MIN_INTERVAL_SECONDS = float(os.environ.get("SIMPLYTV_MIN_INTERVAL_SECONDS", "0") or "0")
+RETENTION_EPISODES = int(os.environ.get("SIMPLYTV_RETENTION_EPISODES", "100") or "100")
+
+
+def configured_limits() -> tuple[int, float]:
+    """Return (max_episodes, max_runtime_minutes). 0 episodes means keep going."""
+    scheduled = os.environ.get("SIMPLYTV_SCHEDULED", "").strip().lower() in {"1", "true", "yes"}
+    if scheduled:
+        # Scheduled shifts run back-to-back until the runtime budget hands off to the next run.
+        return (
+            int(os.environ.get("SIMPLYTV_SCHEDULED_MAX_EPISODES", "0") or "0"),
+            float(os.environ.get("SIMPLYTV_SCHEDULED_MAX_RUNTIME_MINUTES", "315") or "315"),
+        )
+    raw_episodes = os.environ.get("SIMPLYTV_MAX_EPISODES", "").strip()
+    raw_runtime = os.environ.get("SIMPLYTV_MAX_RUNTIME_MINUTES", "").strip()
+    return (
+        int(raw_episodes) if raw_episodes else 1,
+        float(raw_runtime) if raw_runtime else 0.0,
+    )
 
 
 def require_config(publish_enabled: bool) -> None:
@@ -117,7 +139,7 @@ def request_model(user_text: str) -> dict:
             last_error = exc
             if attempt < 4:
                 time.sleep(2 + attempt * 2)
-    raise RuntimeError(f"Daily AI generation failed after retries: {last_error}")
+    raise RuntimeError(f"AI generation failed after retries: {last_error}")
 
 
 def parse_model_json(content: str) -> dict:
@@ -147,7 +169,7 @@ def validate_episode(value: dict, allowed_request_ids: set[str], require_request
         prop = "none"
     lines = [line.strip() for line in script.splitlines() if line.strip()]
     if not 6 <= len(lines) <= 12:
-        raise ValueError(f"Daily episode must have 6–12 dialogue beats; received {len(lines)}.")
+        raise ValueError(f"Episode must have 6–12 dialogue beats; received {len(lines)}.")
     invalid = [line for line in lines if not LINE_RE.match(line)]
     if invalid:
         raise ValueError("The model produced a line outside the required SimplyTV format: " + invalid[0][:120])
@@ -204,7 +226,7 @@ def generate_valid_episode(local_date: str, friday_requests: list[dict]) -> dict
     raise RuntimeError(f"AI output did not pass production validation after 3 drafts: {last_error}")
 
 
-SYSTEM_PROMPT = """You are SimplyTV's autonomous daily writer: original, genre-fluent, and willing to take bold but coherent creative risks. Each day make a complete, filmable short that feels like a real choice, not a bland template. Choose any genre or unexpected blend—comedy, drama, romance, mystery, noir, thriller, atmospheric horror, science fiction, fantasy, western, satire, mockumentary, experimental, or something new. Vary tone and structure. Do not force a mystery, prop-centered plot, moral, happy ending, or three-act arc unless it fits the story. Let characters have distinct voices, subtext, wants, mistakes, and a memorable ending. Keep the public episode suitable for a general audience: no graphic violence, explicit sexual content, hate, or instructions for real-world harm. The episode is a silent, captioned short made with the game's Human models in one Gray-walled Room. Keep physical action playable in that room; use dialogue, acting, eyelines, and camera cuts to imply any larger world. Use exactly the recurring Human characters Mara and Eli, with no other speaking roles, so the renderer can stage it reliably. A prop is optional; if useful, choose only one prop from the allowed list in the user prompt. Do not rely on prototype music, external footage, special costumes, or effects the game does not have.\n\nEvery script beat must be exactly one line in this grammar: (Mara) [brief facial expression; eyes on a motivated target] {CAMERA ANGLE} dialogue or (Eli) [brief facial expression; eyes on a motivated target] {CAMERA ANGLE} dialogue. Use natural spoken words only after the camera cue. Use uppercase camera labels such as WIDE TWO-SHOT, WIDE SHOT, MEDIUM CLOSE-UP, CLOSE-UP, OVER-THE-SHOULDER, INSERT, LOW ANGLE, or HIGH ANGLE. Give each line a playable facial expression and an eyeline such as eyes on Eli, eyes on Mara, eyes on the prop, eyes on the floor mark, or gaze toward the doorway. Avoid looking into the lens by default, and vary the motivated eyelines and shot sizes. Do not include headings, markdown, numbered beats, blank lines, or stage directions outside the required fields. Output only valid JSON as requested by the user message; put only the formatted script lines inside the script string."""
+SYSTEM_PROMPT = """You are SimplyTV's autonomous writer: original, genre-fluent, and willing to take bold but coherent creative risks. Make each program a complete, filmable short that feels like a real choice, not a bland template. Choose any genre or unexpected blend—comedy, drama, romance, mystery, noir, thriller, atmospheric horror, science fiction, fantasy, western, satire, mockumentary, experimental, or something new. Vary tone and structure. Do not force a mystery, prop-centered plot, moral, happy ending, or three-act arc unless it fits the story. Let characters have distinct voices, subtext, wants, mistakes, and a memorable ending. Keep the public episode suitable for a general audience: no graphic violence, explicit sexual content, hate, or instructions for real-world harm. The episode is a silent, captioned short made with the game's Human models in one Gray-walled Room. Keep physical action playable in that room; use dialogue, acting, eyelines, and camera cuts to imply any larger world. Use exactly the recurring Human characters Mara and Eli, with no other speaking roles, so the renderer can stage it reliably. A prop is optional; if useful, choose only one prop from the allowed list in the user prompt. Do not rely on prototype music, external footage, special costumes, or effects the game does not have.\n\nEvery script beat must be exactly one line in this grammar: (Mara) [brief facial expression; eyes on a motivated target] {CAMERA ANGLE} dialogue or (Eli) [brief facial expression; eyes on a motivated target] {CAMERA ANGLE} dialogue. Use natural spoken words only after the camera cue. Use uppercase camera labels such as WIDE TWO-SHOT, WIDE SHOT, MEDIUM CLOSE-UP, CLOSE-UP, OVER-THE-SHOULDER, INSERT, LOW ANGLE, or HIGH ANGLE. Give each line a playable facial expression and an eyeline such as eyes on Eli, eyes on Mara, eyes on the prop, eyes on the floor mark, or gaze toward the doorway. Avoid looking into the lens by default, and vary the motivated eyelines and shot sizes. Do not include headings, markdown, numbered beats, blank lines, or stage directions outside the required fields. Output only valid JSON as requested by the user message; put only the formatted script lines inside the script string."""
 
 
 def render_video(episode: dict, local_date: str, episode_id: str) -> Path:
@@ -213,7 +235,7 @@ def render_video(episode: dict, local_date: str, episode_id: str) -> Path:
         "prop": episode["prop"], "script": episode["script"],
         "date": local_date, "id": episode_id,
     }
-    manifest_path = Path("/tmp/simplytv_manifest.json")
+    manifest_path = Path("/tmp") / f"{episode_id}-manifest.json"
     output_path = Path("/tmp") / f"{episode_id}.webm"
     manifest_path.write_text(json.dumps(manifest, ensure_ascii=False), encoding="utf-8")
     env = os.environ.copy()
@@ -275,8 +297,8 @@ def s3_region(endpoint_url: str) -> str:
     return match.group(1) if match else "auto"
 
 
-def upload_r2(path: Path, key: str, content_type: str) -> None:
-    client = boto3.client(
+def s3_client():
+    return boto3.client(
         "s3", endpoint_url=R2_ENDPOINT_URL,
         aws_access_key_id=R2_ACCESS_KEY_ID,
         aws_secret_access_key=R2_SECRET_ACCESS_KEY,
@@ -287,10 +309,53 @@ def upload_r2(path: Path, key: str, content_type: str) -> None:
             response_checksum_validation="when_required",
         ),
     )
-    client.upload_file(str(path), R2_BUCKET, key, ExtraArgs={
+
+
+def upload_r2(path: Path, key: str, content_type: str) -> None:
+    s3_client().upload_file(str(path), R2_BUCKET, key, ExtraArgs={
         "ContentType": content_type,
         "CacheControl": "public, max-age=31536000, immutable",
     })
+
+
+def select_keys_to_prune(keys: list[str], keep_objects: int) -> list[str]:
+    """Return the oldest keys to delete, leaving the newest keep_objects in place."""
+    if keep_objects <= 0:
+        return []
+    ordered = sorted(keys)
+    if len(ordered) <= keep_objects:
+        return []
+    return ordered[:len(ordered) - keep_objects]
+
+
+def prune_media(keep_episodes: int) -> int:
+    """Delete old episode media from the bucket so continuous runs stay inside free storage."""
+    if keep_episodes <= 0:
+        return 0
+    client = s3_client()
+    keys: list[str] = []
+    paginator = client.get_paginator("list_objects_v2")
+    for page in paginator.paginate(Bucket=R2_BUCKET, Prefix="episodes/"):
+        for obj in page.get("Contents", []):
+            key = obj.get("Key")
+            if isinstance(key, str):
+                keys.append(key)
+    excess = select_keys_to_prune(keys, keep_episodes * 2)
+    for start in range(0, len(excess), 1000):
+        batch = excess[start:start + 1000]
+        client.delete_objects(
+            Bucket=R2_BUCKET,
+            Delete={"Objects": [{"Key": key} for key in batch], "Quiet": True},
+        )
+    if excess:
+        print(f"Pruned {len(excess)} old media object(s); keeping the newest {keep_episodes} episodes.", flush=True)
+    return len(excess)
+
+
+def make_episode_id(local_date: str, now: datetime | None = None) -> str:
+    """Time-ordered id so retention can keep the newest episodes by key."""
+    now = now or datetime.now(ZoneInfo("America/Chicago"))
+    return f"{local_date}-{now.strftime('%H%M%S')}-{uuid.uuid4().hex[:6]}"
 
 
 def publish(episode: dict, episode_id: str, local_date: str, video_url: str, legacy_video_url: str, request_ids: list[str], duration: float) -> None:
@@ -315,17 +380,9 @@ def publish(episode: dict, episode_id: str, local_date: str, video_url: str, leg
     print("Published shared episode:", episode["title"], flush=True)
 
 
-def main() -> None:
-    now = datetime.now(ZoneInfo("America/Chicago"))
+def produce_one(now: datetime, publish_enabled: bool) -> dict:
+    """Write, render, and (when enabled) upload + publish one program."""
     local_date = now.date().isoformat()
-    launch_date = os.environ.get("SIMPLYTV_LAUNCH_DATE", "2027-01-01")
-    allow_prelaunch = os.environ.get("SIMPLYTV_ALLOW_PRELAUNCH", "false").lower() == "true"
-    if local_date < launch_date and not allow_prelaunch:
-        print(f"Prelaunch hold: production is scheduled to begin {launch_date} (Central time).", flush=True)
-        return
-
-    publish_enabled = os.environ.get("SIMPLYTV_PUBLISH", "true").lower() in {"1", "true", "yes"}
-    require_config(publish_enabled)
     friday_run = now.weekday() == 4 or os.environ.get("FRIDAY_FORCE_REQUESTS", "false").lower() == "true"
     pending: list[dict] = []
     if friday_run:
@@ -337,22 +394,104 @@ def main() -> None:
         else:
             print("Warning: no NETLIFY_SITE_URL configured for this dry run; generating an original instead.", flush=True)
     episode = generate_valid_episode(local_date, pending)
-    episode_id = f"{local_date}-{uuid.uuid4().hex[:8]}"
-    video_path = render_video(episode, local_date, episode_id)
-    legacy_video_path = render_legacy_video(video_path, episode_id)
-    duration = DURATION_FROM_FILE(video_path)
-    if not publish_enabled:
-        print(f"Dry run complete: {episode['title']} · {duration:.1f}s · WebM {video_path} · legacy MP4 {legacy_video_path}", flush=True)
+    episode_id = make_episode_id(local_date, now)
+    video_path: Path | None = None
+    legacy_video_path: Path | None = None
+    try:
+        video_path = render_video(episode, local_date, episode_id)
+        legacy_video_path = render_legacy_video(video_path, episode_id)
+        duration = DURATION_FROM_FILE(video_path)
+        if not publish_enabled:
+            print(f"Dry run complete: {episode['title']} · {duration:.1f}s · WebM {video_path} · legacy MP4 {legacy_video_path}", flush=True)
+            return {"id": episode_id, "title": episode["title"], "duration": duration, "published": False}
+        base_key = f"episodes/{local_date}/{episode_id}"
+        webm_key = f"{base_key}.webm"
+        mp4_key = f"{base_key}.mp4"
+        upload_r2(video_path, webm_key, "video/webm")
+        upload_r2(legacy_video_path, mp4_key, "video/mp4")
+        video_url = f"{MEDIA_BASE}/{webm_key}"
+        legacy_video_url = f"{MEDIA_BASE}/{mp4_key}"
+        # We store only IDs the model explicitly reports as represented in this episode.
+        publish(episode, episode_id, local_date, video_url, legacy_video_url, episode["requestIdsUsed"], duration)
+        try:
+            prune_media(RETENTION_EPISODES)
+        except Exception as exc:
+            print(f"Warning: media retention cleanup failed; the episode was published: {exc}", flush=True)
+        return {"id": episode_id, "title": episode["title"], "duration": duration, "published": True}
+    finally:
+        if publish_enabled:
+            for path in (video_path, legacy_video_path, Path("/tmp") / f"{episode_id}-manifest.json"):
+                if path is not None:
+                    try:
+                        path.unlink()
+                    except FileNotFoundError:
+                        pass
+
+
+def run_producer(max_episodes: int, max_runtime_seconds: float, min_interval_seconds: float, publish_enabled: bool) -> int:
+    """Produce back-to-back programs until the episode or runtime budget is reached."""
+    started = time.monotonic()
+    deadline = started + max_runtime_seconds if max_runtime_seconds > 0 else None
+    produced = 0
+    failures = 0
+    while True:
+        if max_episodes > 0 and produced >= max_episodes:
+            break
+        if deadline is not None and time.monotonic() >= deadline:
+            print("Production runtime budget reached; the next scheduled run will continue the station.", flush=True)
+            break
+        cycle_started = time.monotonic()
+        try:
+            result = produce_one(datetime.now(ZoneInfo("America/Chicago")), publish_enabled)
+            produced += 1
+            failures = 0
+            elapsed = time.monotonic() - cycle_started
+            verb = "Published" if result["published"] else "Dry-ran"
+            target = f"/{max_episodes}" if max_episodes > 0 else ""
+            print(f"{verb} '{result['title']}' ({result['duration']:.1f}s) in {elapsed:.1f}s [cycle {produced}{target}].", flush=True)
+            if max_episodes > 0 and produced >= max_episodes:
+                break
+            print("Starting the next program immediately.", flush=True)
+        except Exception as exc:
+            failures += 1
+            elapsed = time.monotonic() - cycle_started
+            print(f"Production cycle failed after {elapsed:.1f}s ({failures}/3): {exc}", flush=True)
+            if failures >= 3:
+                raise
+            wait = min(60.0, 15.0 * failures)
+            if deadline is not None and time.monotonic() + wait >= deadline:
+                break
+            time.sleep(wait)
+            continue
+        if min_interval_seconds > 0:
+            remaining = min_interval_seconds - (time.monotonic() - cycle_started)
+            if remaining > 0:
+                if deadline is not None and time.monotonic() + remaining >= deadline:
+                    break
+                time.sleep(remaining)
+    print(f"Producer stopped after {produced} episode(s).", flush=True)
+    return produced
+
+
+def main() -> None:
+    now = datetime.now(ZoneInfo("America/Chicago"))
+    local_date = now.date().isoformat()
+    launch_date = os.environ.get("SIMPLYTV_LAUNCH_DATE", "2027-01-01")
+    allow_prelaunch = os.environ.get("SIMPLYTV_ALLOW_PRELAUNCH", "false").lower() == "true"
+    if local_date < launch_date and not allow_prelaunch:
+        print(f"Prelaunch hold: production is scheduled to begin {launch_date} (Central time).", flush=True)
         return
-    base_key = f"episodes/{local_date}/{episode_id}"
-    webm_key = f"{base_key}.webm"
-    mp4_key = f"{base_key}.mp4"
-    upload_r2(video_path, webm_key, "video/webm")
-    upload_r2(legacy_video_path, mp4_key, "video/mp4")
-    video_url = f"{MEDIA_BASE}/{webm_key}"
-    legacy_video_url = f"{MEDIA_BASE}/{mp4_key}"
-    # We store only IDs the model explicitly reports as represented in this episode.
-    publish(episode, episode_id, local_date, video_url, legacy_video_url, episode["requestIdsUsed"], duration)
+
+    publish_enabled = os.environ.get("SIMPLYTV_PUBLISH", "true").lower() in {"1", "true", "yes"}
+    require_config(publish_enabled)
+    max_episodes, max_runtime_minutes = configured_limits()
+    if max_runtime_minutes > 325:
+        print("Runtime budget capped at 325 minutes to leave room for the final episode before the job timeout.", flush=True)
+        max_runtime_minutes = 325
+    if not publish_enabled and max_episodes == 0:
+        print("Safety: dry runs are limited to one episode.", flush=True)
+        max_episodes = 1
+    run_producer(max_episodes, max_runtime_minutes * 60, MIN_INTERVAL_SECONDS, publish_enabled)
 
 
 def DURATION_FROM_FILE(path: Path) -> float:

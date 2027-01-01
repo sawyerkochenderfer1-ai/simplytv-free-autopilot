@@ -51,9 +51,9 @@ pre { white-space:pre-wrap; font-family:Courier New,monospace; font-size:13px; b
 <body bgcolor="#f2efe5">
 <table class="shell" width="100%" border="0" cellpadding="0" cellspacing="0">
 <tr><td bgcolor="#101a17" style="padding:14px 2%;">
-  <div class="brand">simplyTV</div>
+  <div class="brand"><img src="assets/simplytv-logo.png" alt="SIMPLYtv" width="113" height="38" style="display:block;border:0;"></div>
   <div class="tagline">A little room for a lot of stories.</div>
-  <div class="nav"><a href="#watch">Watch</a> <a href="#daily">Daily shorts</a> <a href="#requests">Request a program</a> <a href="modern.html">Modern view</a></div>
+  <div class="nav"><a href="#watch">Watch</a> <a href="#daily">Always-on shorts</a> <a href="#requests">Request a program</a> <a href="modern.html">Modern view</a></div>
 </td></tr>
 <tr><td>
 <table class="inner" width="96%" border="0" align="center" cellpadding="0" cellspacing="0">
@@ -61,7 +61,7 @@ pre { white-space:pre-wrap; font-family:Courier New,monospace; font-size:13px; b
 <tr><td class="panel" bgcolor="#fffdf7">
   <span class="pill">Basic view · built for older browsers</span>
   <h1 style="font-size:32px;line-height:1.12;margin:10px 0;">A little room for a lot of stories.</h1>
-  <p>SimplyTV is a tiny internet TV station for human stories, shared ideas, and a new silent, captioned short each day.</p>
+  <p>SimplyTV is a tiny internet TV station for human stories, shared ideas, and a continuous stream of new silent, captioned shorts.</p>
   <p><b>Old-device mode:</b> simple tables and colors, no web fonts or JavaScript framework. The station works best on iOS 6-era Safari and other ES5 browsers; this page uses XMLHttpRequest rather than fetch.</p>
   <p><b>Live audience:</b> <span id="liveCount">Connecting to the anonymous counter…</span></p>
   <p class="small">Approximate browser sessions active in the last 2.5 minutes; refreshed about once a minute. A one-day random HttpOnly cookie prevents repeated heartbeats from counting the same browser twice. The counter stores a hash and last-seen time, not names or visitor IP addresses; hosting providers may still process ordinary connection data.</p>
@@ -80,8 +80,8 @@ pre { white-space:pre-wrap; font-family:Courier New,monospace; font-size:13px; b
 </td></tr>
 <tr><td height="14"></td></tr>
 <tr><td class="panel" id="daily" bgcolor="#fffdf7">
-  <h2 class="section-title">Daily originals</h2>
-  <p class="small">New silent, captioned stories are added when the daily producer finishes rendering. Fridays draw from the shared request board; on quiet days, the AI invents a story.</p>
+  <h2 class="section-title">Always-on originals</h2>
+  <p class="small">New silent, captioned stories are published back-to-back as soon as the producer finishes rendering. Fridays draw from the shared request board; at other times, the AI invents a story.</p>
   <div id="episodeStatus" class="status">Connecting to the shared station…</div>
   <div id="episodeFeed"><p class="small">The newest finished episodes will appear here.</p></div>
 </td></tr>
@@ -182,13 +182,13 @@ pre { white-space:pre-wrap; font-family:Courier New,monospace; font-size:13px; b
   function renderEpisodes(rows) {
     var feed = byId("episodeFeed");
     while (feed.firstChild) { feed.removeChild(feed.firstChild); }
-    if (!rows || !rows.length) { setText(byId("episodeStatus"), "The first daily rendered episode will appear here when it is published."); return; }
+    if (!rows || !rows.length) { setText(byId("episodeStatus"), "The first rendered episode will appear here when it is published."); return; }
     setText(byId("episodeStatus"), rows.length + " recent shared episode" + (rows.length === 1 ? "" : "s") + " · newest first");
     var limit = Math.min(rows.length, 6);
     for (var i = 0; i < limit; i++) {
       var episode = rows[i];
       var card = document.createElement("div"); card.className = "episode";
-      addText(card, "div", episode.requestEdition ? "FRIDAY REQUEST EDITION" : "DAILY ORIGINAL", "small");
+      addText(card, "div", episode.requestEdition ? "FRIDAY REQUEST EDITION" : "ALWAYS-ON ORIGINAL", "small");
       addText(card, "h3", episode.title || "SimplyTV original", "section-title");
       addText(card, "p", episode.logline || "A new story in the Gray-walled Room.", "small");
       var video = document.createElement("video");

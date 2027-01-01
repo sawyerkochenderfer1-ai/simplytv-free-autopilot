@@ -4,6 +4,8 @@ const json = (body, status = 200) => new Response(JSON.stringify(body), {
   status,
   headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
 });
+const EPISODE_RETENTION = Math.max(1, Number(process.env.EPISODE_RETENTION) || 100);
+
 const clean = (value, max) => String(value ?? "")
   .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "")
   .trim()
@@ -72,6 +74,16 @@ export default async (request) => {
     if (entry && !entry.usedByEpisode) {
       await db.setJSON(key, { ...entry, usedByEpisode: id });
     }
+  }
+  // Continuous production rolls through many episodes; keep only the newest window
+  // so Netlify Blobs stays small. Pipeline media retention uses the same limit.
+  // New ids start with the Central date and HHMMSS, so sorted keys are chronological.
+  const { blobs } = await db.list({ prefix: "episodes/" });
+  if (blobs.length > EPISODE_RETENTION) {
+    const keys = blobs.map(({ key }) => key).sort();
+    const excess = keys.slice(0, keys.length - EPISODE_RETENTION);
+    const keepKey = `episodes/${id}`;
+    await Promise.all(excess.filter((key) => key !== keepKey).map((key) => db.delete(key)));
   }
   return json({ ok: true, episode }, 201);
 };

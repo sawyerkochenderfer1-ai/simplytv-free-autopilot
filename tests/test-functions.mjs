@@ -110,6 +110,31 @@ assert.equal(episodeFeed.body.episodes[0].title, "A Door That Remembers");
 const pending = await read(await requests(new Request("https://station.test/api/requests?pending=1")));
 assert.ok(!pending.body.requests.some((item) => item.id === submitted.body.request.id));
 
+// Continuous production keeps a rolling window: publishing past the retention
+// limit trims the oldest metadata entries so the feed and Blobs stay bounded.
+for (let i = 0; i < 100; i++) {
+  const id = `2027-01-02-${String(i).padStart(6, "0")}-abcdef`;
+  const response = await read(await publish(new Request("https://station.test/api/publish", {
+    method: "POST",
+    headers: { authorization: "Bearer test-only-secret", "content-type": "application/json" },
+    body: JSON.stringify({
+      id,
+      title: `Rolling episode ${i}`,
+      logline: "A new story in the continuous rotation.",
+      script: "(Mara) [curious; eyes on Eli] {MEDIUM CLOSE-UP} Another one, right away.",
+      videoUrl: `https://simplytv-media.example.workers.dev/media/episodes/2027-01-02/${id}.webm`,
+      legacyVideoUrl: `https://simplytv-media.example.workers.dev/media/episodes/2027-01-02/${id}.mp4`,
+      durationSeconds: 23,
+    }),
+  })));
+  assert.equal(response.status, 201);
+}
+const rolledFeed = await read(await episodes(new Request("https://station.test/api/episodes")));
+assert.equal(rolledFeed.status, 200);
+assert.equal(rolledFeed.body.episodes.length, 100);
+assert.ok(!rolledFeed.body.episodes.some((item) => item.title === "A Door That Remembers"));
+assert.ok(rolledFeed.body.episodes.some((item) => item.title === "Rolling episode 99"));
+
 process.env.LIVE_COUNTER_URL = "https://simplytv-media.example.workers.dev";
 process.env.LIVE_COUNTER_TOKEN = "live-counter-test-token";
 const realFetch = globalThis.fetch;

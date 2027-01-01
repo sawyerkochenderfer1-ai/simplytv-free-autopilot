@@ -79,7 +79,7 @@ def _build_scenes(script):
         speaker = name.upper()
         parsed.append((speaker, expression.strip(), angle.strip().upper(), dialogue.strip()))
     if not 6 <= len(parsed) <= 12:
-        raise ValueError("Daily episode must contain 6 to 12 valid dialogue beats.")
+        raise ValueError("Episode must contain 6 to 12 valid dialogue beats.")
 
     has_prop = PROGRAM_PROP not in ("", "none", "null")
     scenes = [(0.0, 2.6, "WIDE TWO-SHOT", "title", "", "", "partner", "partner", "")]
@@ -128,7 +128,7 @@ def _overlay(rgb, t, scene, fonts):
     d = ImageDraw.Draw(layer)
     d.rectangle((0, 0, WIDTH, 44), fill=(12, 18, 22, 175))
     d.text((26, 10), "SIMPLYTV", font=fonts["brand"], fill=(248, 246, 238, 255))
-    d.text((142, 14), "DAILY ORIGINAL  /  THE GRAY ROOM", font=fonts["micro"], fill=(177, 196, 186, 255))
+    d.text((142, 14), "SIMPLYTV ORIGINAL  /  THE GRAY ROOM", font=fonts["micro"], fill=(177, 196, 186, 255))
     d.rounded_rectangle((WIDTH-153, 10, WIDTH-25, 34), radius=12, fill=(53, 110, 96, 225))
     _centered(d, (WIDTH-89, 22), "NEW EPISODE", fonts["micro"], (247, 243, 226, 255))
 
@@ -145,7 +145,7 @@ def _overlay(rgb, t, scene, fonts):
         d.rectangle((0, 44, WIDTH, HEIGHT), fill=(10, 16, 19, 185))
         _centered(d, (480, 205), "SIMPLYTV", fonts["title"], (248, 246, 238, 255))
         d.rounded_rectangle((400, 244, 560, 247), radius=2, fill=(116, 187, 151, 255))
-        _centered(d, (480, 294), "A NEW STORY, EVERY DAY", fonts["tag"], (178, 214, 187, 255))
+        _centered(d, (480, 294), "A NEW STORY, BACK-TO-BACK", fonts["tag"], (178, 214, 187, 255))
         _centered(d, (480, 325), PROGRAM_TITLE, fonts["tag"], (222, 223, 212, 255))
         _centered(d, (480, 376), "Silent · captioned · made in the Gray Room", fonts["micro"], (161, 184, 171, 255))
     elif scene == "dialogue":
